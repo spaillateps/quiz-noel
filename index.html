@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#F6EEDC">
+<title>Le grand quiz de la Gazette – animateur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400..900&family=Nunito+Sans:wght@400;700&display=swap">
+<script>
+// Diagnostic : affiche les erreurs à l'écran au lieu de laisser une page figée
+(function () {
+  function show(msg) {
+    var b = document.getElementById("diag");
+    if (!b) { b = document.createElement("div"); b.id = "diag"; b.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#A8322D;color:#fff;padding:10px 12px;font:14px/1.4 Arial,sans-serif;border-radius:6px"; (document.body || document.documentElement).appendChild(b); }
+    b.textContent = msg;
+  }
+  window.quizProblem = show;
+  window.addEventListener("error", function (e) { show("Erreur : " + (e.message || "inconnue") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "")); });
+  if (location.protocol === "file:") {
+    window.addEventListener("DOMContentLoaded", function () { show("Cette page est ouverte depuis un fichier sur l’appareil. Elle doit être ouverte depuis son adresse en ligne (GitHub Pages, https://…github.io/…) pour que les téléphones puissent se connecter."); });
+  }
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+// Si un service de scripts est bloqué, on essaie un second
+function loadFallback(test, url) { if (!test()) document.write('<script src="' + url + '"><\/script>'); }
+loadFallback(function () { return typeof Peer !== "undefined"; }, "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js");
+</script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>loadFallback(function () { return typeof qrcode !== "undefined"; }, "https://unpkg.com/qrcode-generator@1.4.4/qrcode.js");</script>
+<style>
+  :root { --paper: #F6EEDC; --paper2: #FFFBF2; --ink: #1B2E24; --ink2: #4A5A50; --green: #1F4A37; --red: #A8322D; --gold: #C9962E; --mint: #DCE8DF; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--paper); color: var(--ink); font-family: 'Nunito Sans', Arial, sans-serif;
+         background-image: radial-gradient(rgba(27,46,36,.05) 1px, transparent 1px); background-size: 6px 6px; }
+  .f, h1, h2, h3 { font-family: 'Playfair Display', Georgia, serif; }
+  button, input { font-family: 'Nunito Sans', Arial, sans-serif; }
+  #app { min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: 14px 16px 18px; gap: 12px; }
+  .bar { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink2); border-top: 3px double var(--ink); border-bottom: 1px solid var(--ink); padding: 6px 0; }
+  .bar b { color: var(--ink); font-family: 'Playfair Display', Georgia, serif; font-size: 16px; font-style: italic; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+  h1 { font-size: 34px; margin: 0; line-height: 1.08; font-weight: 900; }
+  h1 i { color: var(--red); }
+  h2 { font-size: 22px; margin: 0; line-height: 1.2; font-weight: 700; }
+  p { margin: 0; }
+  .muted { color: var(--ink2); font-size: 16px; line-height: 1.4; }
+  .small { color: var(--ink2); font-size: 14px; line-height: 1.4; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .16em; color: var(--red); font-weight: 700; font-size: 13px; }
+  .orn { color: var(--gold); letter-spacing: .4em; }
+  label.lbl { display: block; text-align: left; width: 100%; font-size: 15px; color: var(--ink2); margin-bottom: 6px; font-weight: 700; }
+  input[type=text] { width: 100%; font-size: 21px; padding: 12px 14px; border-radius: 4px; border: 2px solid var(--ink); background: var(--paper2); color: var(--ink); }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 16px; font-weight: 700; text-align: left; }
+  .check input { width: 22px; height: 22px; accent-color: var(--green); }
+  .field { width: 100%; }
+  .btn { background: var(--red); color: var(--paper2); font-size: 20px; font-weight: 700; padding: 14px 24px; border-radius: 6px; border: 0; width: 100%; box-shadow: 0 3px 0 #6E1F1B; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); box-shadow: none; font-size: 17px; padding: 10px 18px; }
+  .btn:disabled { opacity: .45; }
+  .row2 { display: flex; gap: 10px; width: 100%; }
+  .row2 > * { flex: 1; }
+  .codebox { background: var(--paper2); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--green); padding: 14px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .codebox .qr svg { width: 210px; height: auto; display: block; }
+  .code { font-size: 46px; font-weight: 900; letter-spacing: .2em; line-height: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; }
+  .chip { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 18px; border-bottom: 3px solid var(--gold); padding: 0 .3em; }
+  .chip.off { opacity: .4; }
+  .qhead { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--ink2); font-weight: 700; }
+  .secs { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 26px; color: var(--red); }
+  .fuse { height: 8px; background: var(--mint); border-radius: 4px; overflow: hidden; }
+  .fuse i { display: block; height: 100%; background: linear-gradient(90deg, var(--red), var(--gold)); transition: width 1s linear; }
+  .qtext { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; line-height: 1.25; font-weight: 800; }
+  .list { flex: 1; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end; }
+  .ans { border: 2px solid var(--ink); background: var(--paper2); color: var(--ink); border-radius: 6px; display: flex; align-items: center; gap: 14px; padding: 13px; text-align: left; font-size: 19px; font-weight: 700; line-height: 1.2; min-height: 68px; box-shadow: 4px 4px 0 var(--green); width: 100%; cursor: pointer; }
+  button.ans:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--green); }
+  .ans .t { flex: 1; }
+  .ans .n { font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  .ans.good { background: var(--green); color: var(--paper2); border-color: var(--green); box-shadow: 4px 4px 0 var(--gold); }
+  .ans.good .n { color: var(--mint); }
+  .ans.dim { opacity: .45; box-shadow: none; }
+  .letter { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--green); color: var(--paper2); display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 23px; }
+  .list > :nth-child(even) .letter { background: var(--red); }
+  .ans.good .letter { background: var(--gold); color: var(--ink); }
+  .detail { font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 17px; color: var(--ink2); }
+  .verdict { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 2px solid var(--ink); background: var(--paper2); }
+  .verdict .badge { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: var(--paper2); flex: none; }
+  .good-bg { background: var(--green); } .bad-bg { background: var(--red); }
+  .verdict .pts { margin-left: auto; font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 26px; }
+  .board { width: 100%; display: flex; flex-direction: column; }
+  .brow { display: flex; align-items: baseline; gap: 10px; padding: 9px 2px; border-bottom: 1px solid rgba(27,46,36,.25); font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; }
+  .brow .rk { width: 2.4em; color: var(--red); font-weight: 900; font-style: italic; }
+  .brow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .brow .gain { font-family: 'Nunito Sans', Arial, sans-serif; font-size: 13px; color: var(--green); font-weight: 700; }
+  .brow .sc { font-weight: 900; min-width: 4em; text-align: right; }
+  .brow.me { background: rgba(201,150,46,.18); }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: 100%; }
+  .step { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .step .nm { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 16px; text-align: center; line-height: 1.15; margin-bottom: 4px; word-break: break-word; }
+  .step .sc { color: var(--ink2); font-size: 13px; margin-bottom: 6px; }
+  .step .blk { width: 100%; border: 2px solid var(--ink); border-bottom: 0; display: flex; justify-content: center; font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 34px; font-weight: 900; padding-top: 6px; }
+  .p1 .blk { height: 120px; background: var(--green); color: var(--gold); }
+  .p2 .blk { height: 86px; background: var(--paper2); color: var(--red); }
+  .p3 .blk { height: 62px; background: var(--mint); color: var(--green); }
+  .ctrl { position: sticky; bottom: 0; padding-top: 8px; background: linear-gradient(transparent, var(--paper) 30%); display: flex; flex-direction: column; gap: 8px; }
+  .err { background: var(--red); color: #fff; padding: 8px 12px; width: 100%; }
+  .note { border-left: 3px solid var(--gold); padding: 6px 10px; text-align: left; font-size: 14px; color: var(--ink2); background: rgba(255,251,242,.7); }
+  /* Calendrier de l'Avent */
+  .cal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .door { position: relative; aspect-ratio: 1 / .92; perspective: 900px; background: var(--paper2); border: 2px solid var(--ink); }
+  .door.wide { grid-column: 1 / -1; aspect-ratio: 3 / 1; }
+  .door .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; text-align: center; }
+  .door .in .s { font-size: 11px; color: var(--red); text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+  .door .in .t { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 18px; line-height: 1.15; }
+  .door .in .d { font-size: 12px; color: var(--green); font-weight: 700; }
+  .door .flap { position: absolute; inset: -2px; transform-origin: left center; transition: transform 1.3s cubic-bezier(.3, .7, .25, 1); backface-visibility: hidden; -webkit-backface-visibility: hidden;
+                display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid var(--ink); background: var(--fc);
+                box-shadow: inset 0 0 0 7px var(--fc), inset 0 0 0 9px var(--gold); color: var(--gold); }
+  .door .flap .num { font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-weight: 900; font-size: 68px; line-height: 1; }
+  .door .flap .orn2 { font-size: 13px; letter-spacing: .4em; margin-top: 4px; }
+  .door .flap .lbl2 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--paper2); margin-top: 6px; text-align: center; padding: 0 10px; }
+  .door.c0 .flap { --fc: #1F4A37; }
+  .door.c1 .flap { --fc: #A8322D; }
+  .door.c2 .flap { --fc: #2C3A31; }
+  .door.star .flap { --fc: #1F4A37; }
+  .door.open .flap { transform: rotateY(-108deg); pointer-events: none; }
+  .door.pick .flap { cursor: pointer; }
+  /* Case verrouillée : on attend l'heure */
+  .door.locked .flap { filter: saturate(.3) brightness(.78); }
+  .door.locked .flap .num { opacity: .7; }
+  .door.locked.wide .flap .num { font-size: 40px; }
+  /* Case qui scintille : son heure est arrivée */
+  .door.sparkle { z-index: 2; }
+  .door.sparkle .flap { animation: glow 1.8s ease-in-out infinite, nudge 3.2s ease-in-out infinite; animation-delay: 0s, var(--dl, 0s); }
+  @keyframes glow { 0%, 100% { box-shadow: inset 0 0 0 7px var(--fc), inset 0 0 0 9px var(--gold), 0 0 0 0 rgba(233, 190, 92, 0); }
+                    50% { box-shadow: inset 0 0 0 7px var(--fc), inset 0 0 0 9px #F3D27A, 0 0 22px 6px rgba(233, 190, 92, .85); } }
+  @keyframes nudge { 0%, 100% { transform: none; } 20% { transform: rotateY(-9deg); } 45% { transform: rotateY(-3deg); } }
+  .glint { position: absolute; font-style: normal; color: #FFE6A3; pointer-events: none; animation: twinkle 1.6s ease-in-out infinite; text-shadow: 0 0 8px #FFE6A3; }
+  .glint.g1 { top: 10%; left: 14%; font-size: 18px; }
+  .glint.g2 { bottom: 14%; right: 16%; font-size: 24px; animation-delay: .55s; }
+  .glint.g3 { top: 22%; right: 24%; font-size: 13px; animation-delay: 1.1s; }
+  @keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+  .door.sparkle.open .flap { animation: none; transform: rotateY(-108deg); }
+  /* Bulletin de fin d'année */
+  .bul { width: 100%; background: var(--paper2); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--green); padding: 14px 14px 16px; text-align: left; position: relative; }
+  .bul .hd { display: flex; justify-content: space-between; gap: 8px; border-bottom: 3px double var(--ink); padding-bottom: 8px; margin-bottom: 8px; }
+  .bul .hd .ti { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 20px; line-height: 1.1; }
+  .bul .hd .sub { font-size: 12px; color: var(--ink2); }
+  .bul .who { font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 800; }
+  .bul .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--ink2); margin: 2px 0 10px; }
+  .bul .facts b { color: var(--ink); }
+  .bul table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .bul th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); border-bottom: 1px solid var(--ink); padding: 4px 3px; font-weight: 700; }
+  .bul td { border-bottom: 1px solid rgba(27,46,36,.2); padding: 6px 3px; vertical-align: top; }
+  .bul td.m { font-weight: 700; }
+  .bul td.n { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 16px; white-space: nowrap; }
+  .bul td.c { color: var(--ink2); white-space: nowrap; }
+  .bul td.a { font-style: italic; color: var(--ink2); }
+  .bul .gen { margin-top: 12px; border: 1px solid var(--ink); padding: 10px 12px; }
+  .bul .gen .lb { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); font-weight: 700; }
+  .bul .gen p { font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.35; margin-top: 4px; }
+  .bul .stampwrap { display: flex; justify-content: center; margin: 22px 0 18px; }
+  .bul .stamp { --sc: var(--red); display: inline-flex; flex-direction: column; align-items: center; gap: 2px; border: 3px solid var(--sc); outline: 1.5px solid var(--sc); outline-offset: 3px; color: var(--sc); padding: 6px 16px; border-radius: 10px; transform: rotate(-5deg); background: rgba(255,255,255,.35); mix-blend-mode: multiply; }
+  .bul .stamp .st1 { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 17px; line-height: 1.15; text-transform: uppercase; letter-spacing: .03em; text-align: center; white-space: nowrap; }
+  .bul .stamp .st2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+  .bul .stamp.exc { --sc: #9A6E12; }
+  .bul .stamp.fel { --sc: #1F6B45; }
+  .bul .stamp.enc { --sc: #23549A; }
+  .bul .stamp.app { --sc: #A8322D; }
+  .bul .sign { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 12px; color: var(--ink2); }
+  .bul .sign b { display: block; font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 16px; color: var(--ink); }
+  .council { width: 100%; }
+  .council .crow { display: flex; align-items: baseline; gap: 8px; padding: 8px 2px; border-bottom: 1px solid rgba(27,46,36,.25); text-align: left; }
+  .council .rk { width: 2.4em; color: var(--red); font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-style: italic; }
+  .council .nm { flex: 1; font-family: 'Playfair Display', Georgia, serif; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .council .mv { font-weight: 700; white-space: nowrap; }
+  .council .mt { font-size: 12px; color: var(--ink2); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Les questions (tirées des Gazettes Famileo 2026)
+// a = index de la bonne réponse (0 = A). d = petite phrase montrée avec la réponse.
+// ---------------------------------------------------------------------------
+const ROUNDS = [
+  { n: "1", title: "Qui a fait ça ?", rule: "Retrouvez le membre de la famille derrière chaque souvenir." },
+  { n: "2", title: "Les chiffres", rule: "Chiffres et records de l’année : trouvez le bon !" },
+  { n: "3", title: "Où ça ?", rule: "Voyages, week-ends et escapades de 2026." },
+  { n: "4", title: "Vrai ou faux ?", rule: "Attention aux pièges : un seul détail peut tout changer." },
+  { n: "5", title: "Les grandes nouvelles", rule: "Spécial bébé, Papi et belles étapes de l’année." },
+  { n: "6", title: "Les dernières nouvelles", rule: "Tout frais sorti des Gazettes de novembre et décembre." },
+  { n: "✦", title: "Le bulletin", rule: "Le conseil de famille a délibéré.", bulletin: true },
+];
+const VF = ["Vrai", "Faux"];
+const Q = [
+  // Manche 1
+  { r: 0, q: "Qui a reçu sa toute première carte électorale en mars ?", o: ["Laura", "Lucie", "Faustine", "Émile"], a: 1, d: "« Je vais pouvoir aller voter ! »" },
+  { r: 0, q: "Qui a pris sa « retraite » après 15 ans de scoutisme ?", o: ["Clémence", "Alice", "Faustine", "Lucie"], a: 2, d: "Une grosse page tournée le 20 septembre" },
+  { r: 0, q: "Qui a fait un stage de pilotage d’ULM à Cholet ?", o: ["Christian", "Stéphane", "Jean-Paul", "Laurent"], a: 0, d: "Facile en l’air… plus dur au décollage !" },
+  { r: 0, q: "Qui est allé au Hellfest, le festival de métal de Clisson ?", o: ["Sylvain", "Stéphane", "Laurent", "Julien"], a: 3, d: "Il a beaucoup apprécié sa soirée (18 juin)" },
+  { r: 0, q: "Qui a parcouru environ 2 500 km pour son « Tour de France » de fin d’année ?", o: ["Jean-Paul", "Laurent", "Christian", "Sylvain"], a: 1, d: "Et 24 heures au volant en 10 jours !" },
+  { r: 0, q: "Qui est devenue la marraine de Clément Guilloteau, baptisé en février ?", o: ["Clémence", "Estelle", "Faustine", "Alice"], a: 3, d: "Avec Émile qui a assisté le prêtre pendant la cérémonie" },
+  { r: 0, q: "Avec qui Sylvain est-il allé voir l’exposition immersive sur Van Gogh à Nantes ?", o: ["Isidore", "Anne-Marie", "Diane", "Faustine"], a: 2, d: "Œuvres, récits, sons et lumières : « très sympa »" },
+  // Manche 2
+  { r: 1, q: "Combien de km Anne-Marie et Jean-Paul ont-ils marché en une semaine aux Boucles du Pays de Pouzauges ?", o: ["40 km", "60 km", "100 km", "150 km"], a: 2, d: "12 km le matin, 8 km l’après-midi, 5 jours de suite" },
+  { r: 1, q: "Combien de desserts au chocolat Laurent et Faustine ont-ils préparés pour la Toussaint ?", o: ["25", "40", "70", "120"], a: 2, d: "Et tout a disparu !" },
+  { r: 1, q: "En combien de temps Sylvain a-t-il couru les 10 km de Cholet ?", o: ["29 min 58", "38 min 12", "45 min 05", "33 min 46"], a: 3, d: "56e sur 3 300 coureurs, objectif atteint" },
+  { r: 1, q: "Combien d’années de mariage Jean-Paul et Anne-Marie ont-ils fêtées à Noirmoutier ?", o: ["40 ans", "30 ans", "35 ans", "45 ans"], a: 0, d: "Le week-end du 1er mai, en famille" },
+  { r: 1, q: "En quelle division est montée l’équipe de Stéphane, récompensée au conseil général en juillet ?", o: ["Régionale 1", "National 3", "National 2", "National 1"], a: 1, d: "Une belle soirée de récompenses le 1er juillet" },
+  { r: 1, q: "Combien d’articles ont été écrits dans la Gazette depuis décembre 2019 ?", o: ["Environ 500", "Presque 3 000", "Environ 1 200", "Plus de 10 000"], a: 1, d: "Annoncé dans la 100e Gazette" },
+  // Manche 3
+  { r: 2, q: "Où Clémence a-t-elle fêté le Nouvel An ?", o: ["Barcelone", "Séville", "Lisbonne", "Rome"], a: 1, d: "4 jours en Espagne entre amis" },
+  { r: 2, q: "Où Estelle a-t-elle passé ses vacances d’été, entre randonnées, escalade et yoga ?", o: ["Annecy", "Chamonix", "Albertville", "Briançon"], a: 2, d: "« Le sport est différent en vacances ! »" },
+  { r: 2, q: "Où Alice et Julien ont-ils passé un week-end en amoureux en septembre ?", o: ["Noirmoutier", "L’île de Ré", "Oléron", "L’île d’Yeu"], a: 3, d: "Tour de l’île à pied sous le ciel bleu" },
+  { r: 2, q: "Pour les 50 ans de Karine, quels châteaux Fabienne lui a-t-elle fait découvrir lors d’un week-end surprise ?", o: ["Chenonceau et Amboise", "Blois et Chambord", "Angers et Saumur", "Versailles et Fontainebleau"], a: 1, d: "La ville de Blois et son château, puis Chambord" },
+  { r: 2, q: "Où les Blanchard ont-ils passé 12 jours sous la tente cet été ?", o: ["Dans les Alpes", "Dans les Pyrénées", "Dans les Vosges", "Dans le Jura"], a: 2, d: "Avec des bonbons à la mirabelle en souvenir" },
+  { r: 2, q: "Dans quel pays Faustine et Pierre sont-ils partis en juillet ?", o: ["L’Espagne", "L’Italie", "La Grèce", "Le Portugal"], a: 3, d: "Lisbonne, puis Porto" },
+  { r: 2, q: "Dans quelle ville Christian et Marie-Laure ont-ils passé quelques jours avec Élodie en novembre, jusqu’au circuit des 24 heures ?", o: ["Tours", "Le Mans", "Angers", "Laval"], a: 1, d: "Vieille ville et parcs… mais le circuit était fermé ce jour-là !" },
+  // Manche 4
+  { r: 3, q: "Laurent a acheté une Fiat Panda pour ses petites livraisons.", o: VF, a: 1, d: "Faux : c’est un Fiat Doblo d’occasion" },
+  { r: 3, q: "C’est Estelle qui a mené l’échauffement en musique de la Joséphine au Boupère.", o: VF, a: 0, d: "Vrai : dans le pré de la cure, devant plus de 250 participants" },
+  { r: 3, q: "Pour sa première kermesse, Isidore était déguisé en pirate.", o: VF, a: 1, d: "Faux : il était en Men in Black" },
+  { r: 3, q: "Le chat de Faustine s’appelle Noisette.", o: VF, a: 0, d: "Rentrée à Montpellier, en appartement" },
+  { r: 3, q: "Pour la finale de la coupe de Vendée, l’équipe de Lucie avait le vestiaire de l’équipe de France.", o: VF, a: 0, d: "Et victoire contre Chavagnes !" },
+  { r: 3, q: "À La Rochelle, Alice s’est initiée à la poterie au tour.", o: VF, a: 1, d: "Faux : c’était de la peinture sur céramique, avec Martine et ses belles-sœurs" },
+  { r: 3, q: "C’est Diane qui a dessiné les plans de la cabane avec toboggan et balançoire d’Isidore.", o: VF, a: 0, d: "Vrai : construite pendant les vacances de printemps avec Sylvain" },
+  // Manche 5
+  { r: 4, q: "Comment s’appelle le bébé de Clémence, né en septembre ?", o: ["Marius", "Malo", "Marceau", "Mathis"], a: 2, d: "Bienvenue au plus jeune de la famille !" },
+  { r: 4, q: "Quand Marceau est-il né ?", o: ["14 sept. à 22 h 10", "21 sept. à 8 h 28", "28 sept. à 3 h 45", "21 sept. à 18 h 02"], a: 1, d: "Le lundi 21 septembre à 8 h 28" },
+  { r: 4, q: "Quel âge Papi a-t-il fêté le 20 juin au Petit Moulin ?", o: ["85 ans", "87 ans", "90 ans", "88 ans"], a: 3, d: "Une belle journée… et un peu de piscine !" },
+  { r: 4, q: "Quelles sont les deux chaînes de télé préférées de Papi ?", o: ["TV Vendée et TV Cholet", "France 3 et TF1", "TV Vendée et France 3", "TV Cholet et Gulli"], a: 0, d: "Installées début août" },
+  { r: 4, q: "Quel fruit Papi dévore-t-il à la Charmille ?", o: ["Les cerises", "Les mirabelles", "Les fraises", "Les pommes"], a: 1, d: "Une récolte abondante et excellente" },
+  { r: 4, q: "Après son permis, quelle voiture Laura a-t-elle eue ?", o: ["Une Clio", "Une 208", "Une C3", "Une Twingo"], a: 2, d: "« Ma petite C3 !! »" },
+  // Manche 6
+  { r: 5, q: "Qui a retrouvé ses conscrits au banquet des 60 ans du Boupère ?", o: ["Jean-Paul", "Christian", "Laurent", "Stéphane"], a: 1, d: "Enfant à l’école, aux conscrits, puis à 60 ans" },
+  { r: 5, q: "À quel jeu Lucie a-t-elle joué avec Papi à la Charmille ?", o: ["La belote", "Le Scrabble", "Les petits chevaux", "Le Triomino"], a: 3, d: "Un jeu qui revient souvent à la Charmille" },
+  { r: 5, q: "À quelle place Martin a-t-il fini le cross départemental du collège ?", o: ["12e sur 268", "44e sur 268", "101e sur 268", "210e sur 268"], a: 1, d: "Grâce aux conseils de tonton Sylvain" },
+  { r: 5, q: "Isidore s’est régalé des crêpes de sa mamie.", o: VF, a: 1, d: "Faux : c’étaient des œufs au lait, une vieille recette qui fait toujours des heureux" },
+  { r: 5, q: "Quelle danse Émile et ses copains ont-ils présentée à la fête de Noël de l’école ?", o: ["La bourrée", "Le madison", "La Gigouillette", "La polka"], a: 2, d: "Avec les Joyeux Vendéens, puis un chant de Noël" },
+  { r: 5, q: "Qu’a installé Papi lui-même dans son appartement début décembre ?", o: ["Le sapin", "La crèche", "Une guirlande", "Un calendrier de l’Avent"], a: 1, d: "Avec ses décorations rapportées de la Coussotte" },
+];
+// ---------------------------------------------------------------------------
+// Horaires du calendrier : la case 1 scintille à DEBUT, puis une case de plus toutes les INTERVALLE minutes
+// (case 1 à 14 h 00, case 2 à 14 h 45 … case 6 à 17 h 45).
+// ---------------------------------------------------------------------------
+const HORAIRE = { debut: "14:00", intervalle: 45 };
+// Page d'essai : la première case s'ouvre tout de suite, puis une nouvelle toutes les 2 minutes
+if (new URLSearchParams(location.search).has("essai")) { const d = new Date(); HORAIRE.debut = d.getHours() + ":" + d.getMinutes(); HORAIRE.intervalle = 2; }
+// ---------------------------------------------------------------------------
+const PREFIX = "gazette-paillat-2026-";
+const TEST = new URLSearchParams(location.search).has("test");
+const SAVE_KEY = "gazette-quiz-host";
+const LETTERS = ["A", "B", "C", "D"];
+const HOST = "host"; // identifiant de l'animateur quand il joue aussi
+const timeFor = q => (q.q.length > 85 ? 30 : 20);
+
+const app = document.getElementById("app");
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "html") e.innerHTML = v; // uniquement pour le QR code que nous générons
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "style") e.style.cssText = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+function store(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+const nb = t => String(t).replace(/ ([?!:;»])/g, " $1").replace(/« /g, "« ");
+const fmt = n => n.toLocaleString("fr-FR");
+const ord = r => (r === 1 ? "1er" : r + "e");
+
+// Garder l'écran allumé (le téléphone de l'animateur fait tourner la partie)
+let wake = null;
+async function keepAwake() { try { if ("wakeLock" in navigator && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && G) keepAwake(); });
+
+// ---------------------------------------------------------------------------
+// Bulletin de fin d'année (affiché sur chaque téléphone)
+// b = { name, rank, n, classAvg, score, mention: {k, label, text}, subjects: [{t, pts, avg, app}], date, prof }
+// ---------------------------------------------------------------------------
+const note20 = x => String(x).replace(".", ",");
+function bulletinCard(b) {
+  if (!b) return null;
+  const rankTxt = (b.rank === 1 ? "1er" : b.rank + "e") + " sur " + b.n;
+  return h("div", { class: "bul" },
+    h("div", { class: "hd" },
+      h("div", {}, h("div", { class: "ti" }, "Bulletin de fin d’année"), h("div", { class: "sub" }, "Classe : famille Paillat · Année 2026")),
+      h("div", { class: "sub", style: "text-align:right" }, "La Gazette", h("br"), "du Réveillon")),
+    h("div", { class: "who" }, b.name),
+    h("div", { class: "facts" },
+      h("span", {}, "Total : ", h("b", {}, b.score.toLocaleString("fr-FR") + " points")),
+      h("span", {}, "Rang : ", h("b", {}, rankTxt)),
+      h("span", {}, "Moyenne de la classe : ", h("b", {}, b.classAvg.toLocaleString("fr-FR") + " points"))),
+    h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Matière"), h("th", {}, "Points"), h("th", {}, "Classe"), h("th", {}, "Appréciation"))),
+      h("tbody", {}, b.subjects.map(s => h("tr", {},
+        h("td", { class: "m" }, s.t), h("td", { class: "n" }, s.pts.toLocaleString("fr-FR")), h("td", { class: "c" }, s.avg.toLocaleString("fr-FR")), h("td", { class: "a" }, nb(s.app)))))),
+    h("div", { class: "gen" }, h("div", { class: "lb" }, "Appréciation générale du conseil de famille"), h("p", {}, nb(b.mention.text))),
+    h("div", { class: "stampwrap" }, h("div", { class: "stamp " + b.mention.k }, h("span", { class: "st1" }, "★ " + b.mention.label + " ★"), h("span", { class: "st2" }, "du conseil de famille"))),
+    h("div", { class: "sign" },
+      h("span", {}, "Le directeur", h("b", {}, "Papi Paul")),
+      h("span", { style: "text-align:right" }, "Le " + b.date, h("b", {}, b.prof ? "Prof. principal : " + b.prof : "Le conseil de famille"))));
+}
+
+// ---------------------------------------------------------------------------
+// Calendrier de l'Avent : une case par manche, la grande finale en dernier
+// ---------------------------------------------------------------------------
+const DOOR_ORDER = [3, 0, 5, 2, 4, 1]; // place des cases dans la grille (comme un vrai calendrier, les numéros sont mélangés)
+const animatedDoors = new Set();
+// cal = { rounds, opened, done, opening, finale, finaleOpen, unlocked: [r], times: {r: "14 h 45"}, next: {label, min} }
+function calendarNode(cal, onPick) {
+  const unl = cal.unlocked || [];
+  const door = (r, k) => {
+    const R = cal.rounds[r];
+    const isFinale = r === cal.finale;
+    const isOpen = cal.opened.includes(r);
+    const ready = unl.includes(r);
+    const canPick = !!onPick && !isOpen && ready && cal.opening == null;
+    const animateNow = cal.opening === r && !animatedDoors.has(r);
+    const cls = "door " + (isFinale ? "star wide" : "c" + (k % 3)) + (isOpen && !animateNow ? " open" : "") + (canPick ? " pick" : "") + (ready && !isOpen ? " sparkle" : "") + (!ready && !isOpen ? " locked" : "");
+    const t = (cal.times || {})[r] || "";
+    const lockLabel = isFinale ? "Après les 6 cases" : "À " + t;
+    const el = h("div", { class: cls, style: "--dl:" + (k * 0.35) + "s" },
+      h("div", { class: "in" },
+        h("span", { class: "s" }, isFinale ? "Dernière case" : "Manche " + R.n),
+        h("span", { class: "t" }, R.title),
+        cal.done.includes(r) ? h("span", { class: "d" }, "✓ Jouée") : cal.opening === r || isOpen ? h("span", { class: "d" }, "En cours") : null),
+      h("div", { class: "flap", onclick: canPick ? () => onPick(r) : undefined, role: canPick ? "button" : undefined, "aria-label": canPick ? "Ouvrir la case " + R.n : undefined },
+        h("span", { class: "num" }, isFinale ? "✦" : R.n),
+        isFinale ? h("span", { class: "lbl2" }, ready ? R.title : R.title + " · " + lockLabel)
+                 : ready ? h("span", { class: "orn2" }, "✦ ✦") : h("span", { class: "lbl2" }, lockLabel),
+        ready && !isOpen ? h("i", { class: "glint g1" }, "✦") : null,
+        ready && !isOpen ? h("i", { class: "glint g2" }, "✦") : null,
+        ready && !isOpen ? h("i", { class: "glint g3" }, "✦") : null));
+    if (animateNow) { animatedDoors.add(r); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open"))); }
+    return el;
+  };
+  return h("div", { class: "cal" }, DOOR_ORDER.map((r, k) => door(r, k)), cal.finale >= 0 ? door(cal.finale, 6) : null);
+}
+function untilText(min) {
+  const now = new Date(); const cur = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const d = Math.ceil(min - cur);
+  if (d <= 0) return "d’un instant à l’autre";
+  if (d < 60) return "dans " + d + " min";
+  const hh = Math.floor(d / 60), mm = d % 60;
+  return "dans " + hh + " h" + (mm ? " " + String(mm).padStart(2, "0") : "");
+}
+
+// ---------------------------------------------------------------------------
+// État de la partie
+// ---------------------------------------------------------------------------
+let G = null; // { code, phase, qi, players: {id: {name, score, answers}} }
+const conns = new Map(); // id -> connexion
+let qStart = 0, tick = null, endTimer = null, lastGain = {};
+
+// Code fixe de la partie : le lien jouer.html?code=NOEL peut être envoyé à l'avance
+const CODE_FIXE = "NOEL";
+function newCode() { return CODE_FIXE; }
+function save() { store(SAVE_KEY, G); }
+function playerList() { return Object.entries(G.players).map(([id, p]) => ({ id, ...p })); }
+function ranking() { return playerList().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+function rankOf(id) {
+  const r = ranking(); const i = r.findIndex(p => p.id === id);
+  if (i < 0) return null;
+  let k = i; while (k > 0 && r[k - 1].score === r[i].score) k--;
+  return k + 1;
+}
+function connectedIds() { const ids = [...conns.keys()].filter(id => G.players[id]); if (G.players[HOST]) ids.push(HOST); return ids; }
+function joinUrl() {
+  const u = new URL("jouer.html", location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("code", G.code);
+  if (TEST) u.searchParams.set("test", "1");
+  return u.href;
+}
+function counts() {
+  const q = Q[G.qi]; const c = q.o.map(() => 0);
+  for (const p of Object.values(G.players)) { const a = p.answers[G.qi]; if (a) c[a.c]++; }
+  return c;
+}
+
+const FINALE = ROUNDS.findIndex(R => R.bulletin); // la case du bulletin, après les 6 manches
+const DOORS = ROUNDS.map((R, i) => i).filter(i => i !== FINALE);
+const qsOf = r => Q.map((q, i) => (q.r === r ? i : -1)).filter(i => i >= 0);
+function posInRound(i) { const l = qsOf(Q[i].r); return { k: l.indexOf(i) + 1, n: l.length }; }
+function nextInRound(i) { const l = qsOf(Q[i].r); const k = l.indexOf(i); return k >= 0 && k < l.length - 1 ? l[k + 1] : null; }
+function slotMin(r) {
+  const [hh, mm] = HORAIRE.debut.split(":").map(Number);
+  const idx = r === FINALE ? DOORS.length : Number(ROUNDS[r].n) - 1;
+  return hh * 60 + mm + idx * HORAIRE.intervalle;
+}
+const fmtMin = m => Math.floor(m / 60) % 24 + " h " + String(m % 60).padStart(2, "0");
+function nowMin() { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; }
+function isUnlocked(r) {
+  const allDone = DOORS.every(x => (G.done || []).includes(x));
+  if (r === FINALE) return allDone; // le bulletin arrive dès que les 6 cases sont jouées
+  return (G.force || []).includes(r) || nowMin() >= slotMin(r);
+}
+function calState() {
+  const all = ROUNDS.map((R, i) => i);
+  const unlocked = all.filter(isUnlocked);
+  const times = {}; for (const r of all) times[r] = fmtMin(slotMin(r));
+  const waiting = all.filter(r => !(G.opened || []).includes(r) && !unlocked.includes(r) && (r !== FINALE || DOORS.every(x => (G.done || []).includes(x))));
+  const nx = waiting.sort((a, b) => slotMin(a) - slotMin(b))[0];
+  return { rounds: ROUNDS.map(R => ({ n: R.n, title: R.title })), opened: G.opened || [], done: G.done || [], opening: G.opening ?? null,
+           finale: FINALE, finaleOpen: DOORS.every(r => (G.done || []).includes(r)), unlocked, times,
+           next: nx != null ? { label: times[nx], min: slotMin(nx), r: nx } : null };
+}
+function forceNext() {
+  const c = calState(); if (!c.next) return;
+  if (!TEST && !confirm(`Débloquer la case ${ROUNDS[c.next.r].n} maintenant, sans attendre ${c.next.label} ?`)) return;
+  G.force = [...(G.force || []), c.next.r]; save(); broadcast(); render();
+}
+// Vérifie régulièrement si une nouvelle case doit se mettre à scintiller
+let lastUnlockSig = "";
+setInterval(() => {
+  if (!G || G.phase !== "calendar") return;
+  const sig = calState().unlocked.join(",");
+  if (sig !== lastUnlockSig) { lastUnlockSig = sig; broadcast(); }
+  render();
+}, 15000);
+
+// Dernière question du jeu : la dernière de la dernière case à jouer
+function isLastQuestion(i) {
+  if (nextInRound(i) != null) return false;
+  if (Q[i].r === FINALE) return true;
+  const done = G.done || [];
+  return FINALE < 0 && DOORS.every(r => r === Q[i].r || done.includes(r));
+}
+
+// ---------------------------------------------------------------------------
+// Bulletin : notes sur 20 par matière (= par case), mention selon le rang
+// ---------------------------------------------------------------------------
+// Chaque appréciation est assemblée pour la personne : une ouverture, ses points forts et faibles, sa rapidité,
+// puis une conclusion selon la mention. Dans un même groupe de mention, chacun reçoit une ouverture différente.
+const MENTIONS = [
+  { max: 3, k: "exc", label: "Mention excellence",
+    open: ["{p} réalise un parcours éblouissant", "{p} survole l’année avec une aisance remarquable", "{p} connaît la vie de la famille sur le bout des doigts", "Une année exemplaire pour {p}"],
+    close: ["Le conseil de famille lui décerne la mention excellence.", "Mention excellence, avec les compliments du conseil.", "Le conseil salue ce travail exemplaire : mention excellence."] },
+  { max: 6, k: "fel", label: "Félicitations",
+    open: ["{p} signe une très belle année", "{p} a fourni un travail sérieux et régulier", "Très beau parcours pour {p}", "{p} a lu la Gazette avec beaucoup d’attention"],
+    close: ["Le conseil de famille adresse ses félicitations.", "Félicitations du conseil : le podium n’était pas loin !", "Bravo : le conseil adresse ses plus vives félicitations."] },
+  { max: 12, k: "enc", label: "Encouragements",
+    open: ["{p} obtient des résultats honorables", "{p} participe avec entrain", "{p} a montré de belles qualités", "Une année encourageante pour {p}", "{p} a su briller par moments", "{p} progresse au fil des cases"],
+    close: ["Encouragements du conseil.", "Le conseil encourage à poursuivre les efforts.", "Avec une lecture plus attentive de la Gazette, le haut du classement est à portée : encouragements !"] },
+  { max: Infinity, k: "app", label: "Travail à approfondir",
+    open: ["L’année a été un peu difficile pour {p}", "{p} a parfois répondu au hasard", "{p} a manqué de régularité", "Des réponses parfois hésitantes pour {p}", "{p} a laissé filer quelques cases", "{p} n’a pas toujours lu la Gazette jusqu’au bout", "{p} a montré de la bonne volonté", "{p} a eu quelques trous de mémoire", "{p} a semblé avoir la tête ailleurs", "Un parcours en dents de scie pour {p}"],
+    close: ["Le conseil de famille invite {p} à approfondir son travail personnel pour l’année prochaine.", "Il faudra approfondir le travail personnel l’année prochaine : une lecture assidue de la Gazette est vivement recommandée.", "Le conseil demande à {p} d’approfondir son travail personnel, et conseille de lire la Gazette avec un crayon à la main !"] },
+];
+function appreciation(p, id, m, groupIdx, subjects) {
+  const say = t => t.split("{p}").join(p.name);
+  let txt = say(m.open[groupIdx % m.open.length]);
+  const played = subjects.filter(s => s.pts > 0).sort((x, y) => y.pts - x.pts);
+  const v = hashOf(p.name + id);
+  const BEST = m.k === "app" ? [", avec tout de même un point fort : « {b} »", ", même si « {b} » a été plus réussi", ", heureusement sauvé par « {b} »"]
+    : [", avec un vrai talent pour « {b} »", ", particulièrement à l’aise en « {b} »", ", avec une très belle réussite en « {b} »", ", imbattable ou presque en « {b} »"];
+  if (played.length) txt += BEST[v % BEST.length].replace("{b}", played[0].t);
+  // rapidité : part moyenne du bonus obtenu sur les bonnes réponses
+  const goods = Object.entries(p.answers).filter(([i, a]) => a && a.pts > 0).map(([i, a]) => a.bonus / (500 * (ROUNDS[Q[i].r].mult || 1)));
+  txt += ".";
+  const FAST = [" Des réponses rapides comme l’éclair.", " Une vivacité impressionnante au moment de répondre.", " Toujours le premier doigt levé (ou presque) !"];
+  const SLOW = [" Toujours le temps de la réflexion avant de répondre.", " Une sagesse qui ne se précipite jamais."];
+  if (goods.length) { const sp = goods.reduce((x, y) => x + y, 0) / goods.length; txt += sp > 0.6 ? FAST[(v >>> 3) % FAST.length] : sp < 0.35 ? SLOW[(v >>> 3) % SLOW.length] : ""; }
+  const weak = subjects.filter(s => s.pts < s.avg).sort((x, y) => (x.pts - x.avg) - (y.pts - y.avg))[0];
+  const WEAK = [" Attention toutefois à « {w} ».", " Des progrès restent à faire en « {w} ».", " Petit point faible : « {w} ».", " « {w} » mérite d’être révisé."];
+  if (weak && m.k !== "exc") txt += WEAK[(v >>> 5) % WEAK.length].replace("{w}", weak.t);
+  return txt + " " + say(m.close[(groupIdx + hashOf(p.name)) % m.close.length]);
+}
+const hashOf = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+function subjectApp(note, seed) {
+  const L = note >= 17 ? ["Remarquable !", "Excellent, rien à redire."] : note >= 14 ? ["Très bien.", "Très bon travail."]
+    : note >= 11 ? ["Bon travail.", "Assez bien, continue."] : note >= 8 ? ["Peut mieux faire.", "Des bases à consolider."]
+    : note >= 5 ? ["Des efforts à fournir.", "Matière à revoir."] : ["Était-il en vacances ?", "À reprendre depuis le début !"];
+  return L[seed % L.length];
+}
+function groupIndex(id, m) {
+  const same = ranking().filter(x => MENTIONS.find(mm => rankOf(x.id) <= mm.max) === m);
+  return Math.max(0, same.findIndex(x => x.id === id));
+}
+function bulletinFor(id) {
+  const p = G.players[id]; if (!p) return null;
+  const all = Object.values(G.players);
+  const pts = (pl, i) => (pl.answers[i] && pl.answers[i].pts) || 0;
+  const subjects = DOORS.map(r => {
+    const qs = qsOf(r);
+    const sum = pl => qs.reduce((x, i) => x + pts(pl, i), 0);
+    const avg = all.length ? all.reduce((x, pl) => x + sum(pl), 0) / all.length : 0;
+    const ok = qs.length ? qs.filter(i => pts(p, i) > 0).length / qs.length * 20 : 0; // sert seulement à choisir l'appréciation
+    return { t: ROUNDS[r].title, pts: sum(p), avg: Math.round(avg), app: subjectApp(ok, hashOf(p.name + r)) };
+  });
+  const classAvg = all.length ? Math.round(all.reduce((x, pl) => x + pl.score, 0) / all.length) : 0;
+  const rank = rankOf(id);
+  const m = MENTIONS.find(x => rank <= x.max);
+  return { name: p.name, rank, n: all.length, classAvg, score: p.score, subjects,
+           mention: { k: m.k, label: m.label, text: appreciation(p, id, m, groupIndex(id, m), subjects) },
+           date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), prof: G.hostName || "" };
+}
+
+// ---------------------------------------------------------------------------
+// Réseau : PeerJS (ou BroadcastChannel en mode test local)
+// ---------------------------------------------------------------------------
+// En mode essai, les écrans communiquent entre eux (dans une page d'essai : via la page qui les contient)
+function testChannel(name) {
+  if (window.parent !== window) {
+    const ch = { onmessage: null, postMessage: m => parent.postMessage({ gz: name, m }, "*") };
+    addEventListener("message", e => { const d = e.data; if (d && d.gz === name && ch.onmessage) ch.onmessage({ data: d.m }); });
+    return ch;
+  }
+  return new BroadcastChannel(name);
+}
+let peer = null, bc = null;
+function startNetwork(onReady, onFail) {
+  if (TEST) {
+    bc = testChannel("gazette-" + G.code);
+    const fake = new Map();
+    bc.onmessage = e => {
+      const m = e.data; if (!m || m.to !== "host") return;
+      let c = fake.get(m.from);
+      if (!c) {
+        c = { open: true, h: {}, send: d => bc.postMessage({ to: m.from, data: d }), on(ev, fn) { this.h[ev] = fn; } };
+        fake.set(m.from, c); onConnection(c);
+      }
+      c.h.data && c.h.data(m.data);
+    };
+    setTimeout(onReady, 0);
+    return;
+  }
+  if (typeof Peer === "undefined") { onFail({ type: "PeerJS non chargé : vérifie la connexion Internet ou essaie un autre navigateur" }); return; }
+  let tries = 0, ready = false;
+  setTimeout(() => { if (!ready && !(peer && peer.open)) window.quizProblem && window.quizProblem("La connexion au service de jeu ne répond pas. Vérifie Internet (le wifi de certains établissements bloque ce service), puis recharge la page."); }, 15000);
+  const attempt = () => {
+    peer = new Peer(PREFIX + G.code, { debug: 1 });
+    peer.on("open", () => { ready = true; const d = document.getElementById("diag"); if (d) d.remove(); onReady(); });
+    peer.on("connection", c => c.on("open", () => onConnection(c)));
+    peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on("error", err => {
+      if (err.type === "unavailable-id" && tries < 12) { tries++; peer.destroy(); setTimeout(attempt, 3000); return; }
+      if (err.type === "peer-unavailable") return;
+      if (!peer.open) onFail(err); else window.quizProblem && window.quizProblem("Problème de connexion : " + err.type);
+    });
+  };
+  attempt();
+}
+function onConnection(c) {
+  let pid = null;
+  c.on("data", msg => {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.t === "hello" && typeof msg.id === "string" && msg.id.length < 64 && msg.id !== HOST) {
+      pid = msg.id;
+      const name = String(msg.name || "").trim().slice(0, 24) || "Joueur";
+      const old = conns.get(pid); if (old && old !== c) { try { old.close && old.close(); } catch (e) {} }
+      conns.set(pid, c);
+      if (!G.players[pid]) G.players[pid] = { name, score: 0, answers: {} };
+      else G.players[pid].name = name;
+      save(); sendState(pid); render();
+    } else if (msg.t === "answer" && pid) {
+      onAnswer(pid, msg);
+    }
+  });
+  c.on("close", () => { if (pid && conns.get(pid) === c) { conns.delete(pid); render(); } });
+}
+function send(id, data) { const c = conns.get(id); if (c && c.open !== false) { try { c.send(data); } catch (e) {} } }
+
+function topList(n) { return ranking().slice(0, n).map(p => ({ id: p.id, name: p.name, score: p.score, gain: lastGain[p.id] || 0, rank: rankOf(p.id) })); }
+function stateFor(id) {
+  const p = G.players[id]; if (!p) return null;
+  const q = Q[G.qi];
+  const ph = G.phase;
+  const st = { t: "state", phase: ph, qi: G.qi, total: Q.length, score: p.score, rank: rankOf(id), n: Object.keys(G.players).length, name: p.name };
+  if (q && ph !== "lobby" && ph !== "calendar") { const R = ROUNDS[q.r]; st.round = R.title; st.roundN = R.n; st.rule = R.rule; st.mult = R.mult || 1; const ps = posInRound(G.qi); st.pos = ps.k; st.cnt = ps.n; }
+  if (ph === "calendar") st.cal = calState();
+  if (ph === "question" || ph === "reveal") {
+    st.q = q.q; st.o = q.o;
+    const mine = p.answers[G.qi];
+    st.answered = mine ? mine.c : null;
+    if (ph === "question") st.limit = timeFor(q);
+    if (ph === "question") st.remaining = Math.max(0, Math.ceil(timeFor(q) - (performance.now() - qStart) / 1000));
+    if (ph === "reveal") {
+      st.d = q.d; st.counts = counts();
+      st.result = { a: q.a, correct: !!(mine && mine.c === q.a), points: mine ? mine.pts : 0, bonus: mine ? mine.bonus || 0 : 0, none: !mine };
+    }
+  }
+  if (ph === "board") st.top = topList(5);
+  if (ph === "end") { st.top = topList(40); st.bulletin = bulletinFor(id); }
+  if (ph === "board" || ph === "end") st.me = id;
+  return st;
+}
+function sendState(id) { const st = stateFor(id); if (st) send(id, st); }
+function broadcast() { for (const id of conns.keys()) sendState(id); }
+
+// ---------------------------------------------------------------------------
+// Déroulé
+// ---------------------------------------------------------------------------
+function go(phase) { G.phase = phase; save(); broadcast(); render(); }
+
+function startQuestion(i) {
+  G.qi = i;
+  for (const p of Object.values(G.players)) delete p.answers[i];
+  qStart = performance.now();
+  go("question");
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const left = timeFor(Q[G.qi]) - (performance.now() - qStart) / 1000;
+    if (left <= 0) endQuestion(); else { updateTimer(); broadcast(); }
+  }, 1000);
+}
+function onAnswer(id, msg) {
+  if (G.phase !== "question" || msg.qi !== G.qi) return;
+  const p = G.players[id]; const q = Q[G.qi];
+  if (!p || p.answers[G.qi]) return;
+  const c = msg.c; if (!Number.isInteger(c) || c < 0 || c >= q.o.length) return;
+  const hostMs = performance.now() - qStart;
+  let ms = Number(msg.ms); if (!isFinite(ms) || ms < 0) ms = hostMs;
+  ms = Math.min(ms, hostMs, timeFor(q) * 1000);
+  p.answers[G.qi] = { c, ms };
+  save(); if (id !== HOST) sendState(id);
+  if (id === HOST) render(); else updateCount();
+  const ids = connectedIds();
+  if (ids.length && ids.every(x => G.players[x].answers[G.qi])) {
+    clearTimeout(endTimer); endTimer = setTimeout(endQuestion, 800);
+  }
+}
+function endQuestion() {
+  if (G.phase !== "question") return;
+  clearInterval(tick); clearTimeout(endTimer);
+  const q = Q[G.qi]; const T = timeFor(q) * 1000; const mult = ROUNDS[q.r].mult || 1;
+  lastGain = {};
+  for (const [id, p] of Object.entries(G.players)) {
+    const a = p.answers[G.qi];
+    if (!a) { lastGain[id] = 0; continue; }
+    // Barème : 500 points pour une bonne réponse + un bonus de rapidité jusqu'à 500 points.
+    if (a.c === q.a) { a.bonus = Math.round(500 * Math.max(0, 1 - a.ms / T)) * mult; a.pts = 500 * mult + a.bonus; }
+    else { a.bonus = 0; a.pts = 0; }
+    p.score += a.pts; lastGain[id] = a.pts;
+  }
+  go("reveal");
+}
+function next() {
+  const ph = G.phase;
+  if (ph === "lobby") return go("calendar");
+  if (ph === "round") return startQuestion(G.qi);
+  if (ph === "question") return endQuestion();
+  if (ph === "reveal") return go("board");
+  if (ph === "board") {
+    const nx = nextInRound(G.qi);
+    if (nx != null) return startQuestion(nx);
+    G.done = [...new Set([...(G.done || []), Q[G.qi].r])];
+    return go("calendar");
+  }
+  if (ph === "paused") return G.pauseQ != null ? startQuestion(G.pauseQ) : go("calendar");
+}
+function openDoor(r) {
+  if (G.phase !== "calendar" || G.opening != null || (G.opened || []).includes(r) || !isUnlocked(r)) return;
+  G.opened = [...(G.opened || []), r]; G.opening = r;
+  save(); broadcast(); render();
+  setTimeout(() => { G.opening = null; if (r === FINALE) { G.done = [...new Set([...(G.done || []), r])]; go("end"); } else { G.qi = qsOf(r)[0]; go("round"); } }, 1900);
+}
+
+// ---------------------------------------------------------------------------
+// Écrans (sur le téléphone de l'animateur)
+// ---------------------------------------------------------------------------
+function screen(...kids) { app.replaceChildren(...kids.filter(x => x != null && x !== false)); }
+function bar(right) {
+  return h("div", { class: "bar" }, h("b", {}, "La Gazette du Réveillon"), h("span", {}, right || ""));
+}
+function ctrl(...btns) { return h("div", { class: "ctrl" }, ...btns); }
+const hostPlays = () => !!G.players[HOST];
+function render() {
+  if (!G) return renderHome();
+  ({ lobby: renderLobby, calendar: renderCalendar, round: renderRound, question: renderQuestion, reveal: renderReveal, board: renderBoard, end: renderEnd, paused: renderPaused })[G.phase]();
+}
+
+function renderHome(errMsg) {
+  const saved = load(SAVE_KEY);
+  const lastName = (saved && saved.hostName) || "";
+  const play = h("input", { type: "checkbox", id: "play", checked: true });
+  const nameIn = h("input", { type: "text", id: "hname", maxlength: "24", placeholder: "Ton prénom", value: lastName });
+  play.addEventListener("change", () => { nameIn.disabled = !play.checked; });
+  const resume = saved && saved.code && saved.phase !== "end" && saved.players && Object.keys(saved.players).length
+    ? h("button", { class: "btn ghost", onclick: () => resumeGame(saved) }, `Reprendre la partie ${saved.code}`) : null;
+  screen(bar("Édition spéciale"),
+    h("div", { class: "center" },
+      h("p", { class: "eyebrow" }, "Le jeu de la famille Paillat"),
+      h("h1", {}, "Le grand quiz ", h("i", {}, "de la Gazette")),
+      h("p", { class: "orn" }, "✦ ✦ ✦"),
+      h("p", { class: "muted" }, `Un calendrier de l’Avent de ${DOORS.length} cases : la première scintille à ${HORAIRE.debut.replace(":", " h ")}, puis une nouvelle toutes les ${HORAIRE.intervalle} minutes. Chacun répond sur son téléphone : 500 points par bonne réponse, plus un bonus de rapidité jusqu’à 500 points.`),
+      h("label", { class: "check" }, play, "Je joue aussi"),
+      h("div", { class: "field" }, nameIn),
+      h("button", { class: "btn", onclick: () => createGame(play.checked ? (nameIn.value.trim() || "Animateur") : null) }, "Ouvrir une partie"),
+      resume,
+      errMsg ? h("p", { class: "err" }, errMsg) : null,
+      h("p", { class: "note" }, "Ce téléphone fait tourner la partie : garde cette page ouverte, au premier plan, et l’écran allumé jusqu’à la fin.")));
+}
+function createGame(hostName) {
+  G = { code: newCode(), phase: "lobby", qi: 0, players: {}, hostName: hostName || "", opened: [], done: [], opening: null };
+  if (hostName) G.players[HOST] = { name: hostName.slice(0, 24), score: 0, answers: {} };
+  save(); connecting(); keepAwake();
+  startNetwork(() => render(), err => { G = null; renderHome("Connexion impossible (" + (err && err.type || "réseau") + "). Vérifie Internet puis réessaie."); });
+}
+function resumeGame(saved) {
+  G = saved; G.opened = G.opened || []; G.done = G.done || []; G.opening = null; G.pauseQ = null;
+  const ph = G.phase;
+  if (ph === "reveal" || ph === "board") {
+    const nx = nextInRound(G.qi);
+    if (nx != null) { G.pauseQ = nx; G.phase = "paused"; }
+    else { G.done = [...new Set([...G.done, Q[G.qi].r])]; G.phase = "paused"; }
+  } else if (ph === "question" || ph === "round") { G.pauseQ = G.qi; G.phase = "paused"; }
+  else if (ph === "calendar") G.phase = "paused";
+  save(); connecting(); keepAwake();
+  startNetwork(() => render(), err => { renderHome("Connexion impossible (" + (err && err.type || "réseau") + ")."); });
+}
+function connecting() { screen(bar(""), h("div", { class: "center" }, h("p", { class: "muted" }, "Ouverture de la partie…"))); }
+
+function qrNode(text) {
+  const box = h("div", { class: "qr" });
+  try { const qr = qrcode(0, "M"); qr.addData(text); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+  catch (e) { box.append("QR code indisponible"); }
+  return box;
+}
+async function shareLink() {
+  const url = joinUrl();
+  const text = `Rejoins le grand quiz de la Gazette ! Code ${G.code}`;
+  try { if (navigator.share) { await navigator.share({ title: "Quiz de la Gazette", text, url }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(url); toast("Lien copié !"); } catch (e) { prompt("Copie ce lien :", url); }
+}
+function toast(t) { const el = document.getElementById("toast"); if (el) { el.textContent = t; setTimeout(() => { el.textContent = ""; }, 2500); } }
+
+function renderLobby() {
+  const list = playerList();
+  const n = list.length;
+  screen(bar("Partie " + G.code),
+    h("div", { class: "center", style: "justify-content:flex-start" },
+      h("p", { class: "eyebrow" }, "Salle d’attente"),
+      h("div", { class: "codebox" },
+        h("p", { class: "small" }, "Faites scanner ce code ou partagez le lien"),
+        qrNode(joinUrl()),
+        h("p", { class: "small" }, "Code de la partie"),
+        h("p", { class: "code f" }, G.code)),
+      h("button", { class: "btn ghost", onclick: shareLink }, "Partager le lien (SMS, WhatsApp…)"),
+      h("p", { class: "small", id: "toast" }, ""),
+      h("h2", {}, n + (n > 1 ? " joueurs inscrits" : " joueur inscrit")),
+      h("div", { class: "chips" }, list.map(p => h("span", { class: "chip" + (p.id === HOST || conns.has(p.id) ? "" : " off") }, p.name)))),
+    ctrl(h("button", { class: "btn", onclick: next, disabled: n === 0 }, "Ouvrir le calendrier")));
+}
+function qlabel() {
+  const R = ROUNDS[Q[G.qi].r]; const p = posInRound(G.qi);
+  return (R.n === "★" ? "Grande finale" : "Case " + R.n) + ` · question ${p.k} sur ${p.n}`;
+}
+function renderCalendar() {
+  const cal = calState();
+  const nDone = cal.done.filter(r => r !== FINALE).length;
+  const avail = cal.unlocked.filter(r => !cal.opened.includes(r));
+  let title, sub;
+  if (cal.opening != null) { title = "On ouvre la case " + ROUNDS[cal.opening].n + "…"; sub = ""; }
+  else if (avail.includes(FINALE)) { title = "Les bulletins sont arrivés !"; sub = "Rassemble tout le monde, puis touche la dernière case pour distribuer les bulletins."; }
+  else if (avail.length) { title = avail.length > 1 ? "Des cases scintillent !" : "La case " + ROUNDS[avail[0]].n + " scintille !"; sub = "Rassemble les joueurs, puis touche la case qui brille."; }
+  else if (cal.next) { title = "Prochaine case à " + cal.next.label; sub = `${untilText(cal.next.min)} · ${nDone} case${nDone > 1 ? "s" : ""} jouée${nDone > 1 ? "s" : ""} sur ${DOORS.length}. Tu peux laisser cette page ouverte ou y revenir plus tard.`; }
+  else { title = "Toutes les cases sont ouvertes"; sub = ""; }
+  screen(bar("Partie " + G.code),
+    h("div", { class: "center", style: "justify-content:flex-start;gap:10px" },
+      h("p", { class: "eyebrow" }, "Le calendrier de la Gazette"),
+      h("h1", { style: "font-size:28px" }, title),
+      sub ? h("p", { class: "small" }, sub) : null,
+      calendarNode(cal, openDoor),
+      !avail.length && cal.next && cal.opening == null ? h("button", { class: "btn ghost", style: "margin-top:6px", onclick: forceNext }, `Débloquer la case ${ROUNDS[cal.next.r].n} maintenant`) : null));
+}
+function renderRound() {
+  const R = ROUNDS[Q[G.qi].r];
+  screen(bar(qlabel()),
+    h("div", { class: "center" },
+      h("p", { class: "eyebrow" }, R.n === "★" ? "Dernière ligne droite" : "Manche"),
+      h("p", { class: "f", style: "font-size:96px;font-weight:900;font-style:italic;color:var(--red);line-height:.9" }, R.n),
+      h("h1", {}, R.title),
+      h("p", { class: "orn" }, "✦ ✦ ✦"),
+      h("p", { class: "muted" }, R.rule),
+      h("p", { class: "small" }, "Tout le monde voit cet écran sur son téléphone. Lance la question quand chacun est prêt.")),
+    ctrl(h("button", { class: "btn", onclick: next }, "Lancer la première question")));
+}
+function qhead() {
+  return h("div", {},
+    h("div", { class: "qhead" }, h("span", {}, qlabel() + ((ROUNDS[Q[G.qi].r].mult || 1) > 1 ? " · points doublés" : "")), h("span", { class: "secs", id: "secs" }, "")),
+    h("div", { class: "fuse" }, h("i", { id: "fuse", style: "width:100%" })));
+}
+function renderQuestion() {
+  const q = Q[G.qi];
+  const me = G.players[HOST];
+  const mine = me && me.answers[G.qi];
+  let body;
+  if (me && !mine) {
+    body = h("div", { class: "list" }, q.o.map((t, i) =>
+      h("button", { class: "ans", onclick: () => onAnswer(HOST, { qi: G.qi, c: i, ms: performance.now() - qStart }) }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t))));
+  } else {
+    body = h("div", { class: "list" },
+      me ? h("p", { class: "eyebrow", style: "text-align:center" }, "Ta réponse est enregistrée") : null,
+      q.o.map((t, i) => h("div", { class: "ans" + (mine && mine.c !== i ? " dim" : "") }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t))));
+  }
+  screen(bar("Partie " + G.code), qhead(),
+    h("p", { class: "qtext" }, nb(q.q)),
+    body,
+    ctrl(h("p", { class: "small", style: "text-align:center" }, h("b", { id: "cnt" }, ""), " ont répondu"),
+      h("button", { class: "btn ghost", onclick: next }, "Clore la question maintenant")));
+  updateTimer(); updateCount();
+}
+function updateTimer() {
+  const T = timeFor(Q[G.qi]);
+  const left = Math.max(0, T - (performance.now() - qStart) / 1000);
+  const s = document.getElementById("secs"); if (s) s.textContent = String(Math.ceil(left));
+  const f = document.getElementById("fuse"); if (f) requestAnimationFrame(() => { f.style.width = Math.max(0, (left - 1) / T * 100) + "%"; });
+}
+function updateCount() {
+  const el = document.getElementById("cnt"); if (!el) return;
+  const n = Object.values(G.players).filter(p => p.answers[G.qi]).length;
+  el.textContent = n + " / " + connectedIds().length;
+}
+function verdict(a, q) {
+  if (!G.players[HOST]) return null;
+  const ok = a && a.c === q.a;
+  return h("div", { class: "verdict" },
+    h("span", { class: "badge " + (ok ? "good-bg" : "bad-bg") }, ok ? "✓" : "✗"),
+    h("span", {}, h("b", {}, ok ? "Exact !" : a ? "Eh non…" : "Pas de réponse"), ok && a.bonus ? h("span", { class: "small" }, ` dont ${fmt(a.bonus)} de bonus`) : null),
+    h("span", { class: "pts" }, ok ? "+" + fmt(a.pts) : "0"));
+}
+function renderReveal() {
+  const q = Q[G.qi]; const c = counts();
+  const me = G.players[HOST];
+  screen(bar("Partie " + G.code),
+    h("p", { class: "eyebrow" }, "La réponse · " + qlabel()),
+    h("p", { class: "qtext" }, nb(q.q)),
+    h("p", { class: "detail" }, nb(q.d)),
+    verdict(me && me.answers[G.qi], q),
+    h("div", { class: "list", style: "justify-content:flex-start" }, q.o.map((t, i) =>
+      h("div", { class: "ans " + (i === q.a ? "good" : "dim") }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t), h("span", { class: "n" }, c[i] + (c[i] > 1 ? " votes" : " vote"))))),
+    ctrl(h("button", { class: "btn", onclick: next }, "Le palmarès")));
+}
+function boardRows(list, meId) {
+  return h("div", { class: "board" }, list.map(p =>
+    h("div", { class: "brow" + (p.id === meId ? " me" : "") },
+      h("span", { class: "rk" }, ord(p.rank)), h("span", { class: "nm" }, p.name),
+      p.gain ? h("span", { class: "gain" }, "+" + fmt(p.gain)) : null,
+      h("span", { class: "sc" }, fmt(p.score)))));
+}
+function renderBoard() {
+  screen(bar("Après " + qlabel().toLowerCase()),
+    h("div", { class: "center", style: "justify-content:flex-start" },
+      h("h1", {}, "Le palmarès"), h("p", { class: "orn" }, "✦ ✦ ✦"),
+      boardRows(topList(40), HOST)),
+    ctrl(h("button", { class: "btn", onclick: next }, nextInRound(G.qi) != null ? "Question suivante" : "Retour au calendrier")));
+}
+function renderPaused() {
+  screen(bar("Partie " + G.code),
+    h("div", { class: "center" },
+      h("h1", {}, "On reprend !"),
+      h("p", { class: "muted" }, `${connectedIds().length} joueur(s) reconnecté(s) sur ${Object.keys(G.players).length}. Les autres n’ont qu’à rouvrir le lien.`),
+      h("div", { class: "codebox" }, qrNode(joinUrl()), h("p", { class: "code f" }, G.code)),
+      h("button", { class: "btn ghost", onclick: shareLink }, "Partager le lien"),
+      h("p", { class: "small", id: "toast" }, "")),
+    ctrl(h("button", { class: "btn", onclick: next }, G.pauseQ != null ? "Relancer la question" : "Retour au calendrier")));
+}
+function renderEnd() {
+  const r = topList(40);
+  const step = (p, k) => p ? h("div", { class: "step p" + k },
+    h("div", { class: "nm" }, p.name), h("div", { class: "sc" }, fmt(p.score) + " pts"),
+    h("div", { class: "blk" }, ord(k))) : h("div", { class: "step" });
+  const council = r.map(p => { const b = bulletinFor(p.id); return h("div", { class: "crow" },
+    h("span", { class: "rk" }, ord(p.rank)), h("span", { class: "nm" }, p.name),
+    h("span", { class: "mv" }, fmt(p.score) + " pts"), h("span", { class: "mt" }, b.mention.label)); });
+  screen(bar("Conseil de famille"),
+    h("div", { class: "center", style: "justify-content:flex-start" },
+      h("p", { class: "eyebrow" }, "Joyeux Noël à toute la famille !"),
+      h("h1", {}, "Le tableau d’honneur"),
+      h("div", { class: "podium" }, step(r[1], 2), step(r[0], 1), step(r[2], 3)),
+      G.players[HOST] ? h("h2", { style: "margin-top:10px" }, "Ton bulletin") : null,
+      G.players[HOST] ? bulletinCard(bulletinFor(HOST)) : null,
+      h("h2", { style: "margin-top:10px" }, "Le conseil de famille"),
+      h("p", { class: "small" }, "Chacun a reçu son bulletin sur son téléphone."),
+      h("div", { class: "council" }, council)),
+    ctrl(h("button", { class: "btn ghost", onclick: () => { if (TEST || confirm("Terminer et effacer cette partie ?")) { store(SAVE_KEY, null); location.reload(); } } }, "Nouvelle partie")));
+}
+render();
+</script>
+</body>
+</html>
