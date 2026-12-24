@@ -238,6 +238,13 @@ loadFallback(function () { return typeof Peer !== "undefined"; }, "https://unpkg
 <div id="app"></div>
 <script>
 "use strict";
+// Serveurs qui aident les téléphones à se trouver, y compris en 4G (relais si la connexion directe est impossible)
+const ICE = { iceServers: [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
+] };
 const PREFIX = "gazette-paillat-2026-";
 const params = new URLSearchParams(location.search);
 const TEST = params.has("test");
@@ -292,7 +299,7 @@ function connect() {
   }
   if (typeof Peer === "undefined") { window.quizProblem && window.quizProblem("Le jeu n’a pas pu se charger : vérifie la connexion Internet puis recharge la page."); return; }
   if (!peer || peer.destroyed) {
-    peer = new Peer({ debug: 1 });
+    peer = new Peer({ debug: 1, config: ICE });
     peer.on("open", () => openConn());
     peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
     peer.on("error", err => {
@@ -669,17 +676,18 @@ function renderJoin(err) {
     if (c.length !== 4 || !n) { c.length !== 4 ? codeIn.focus() : nameIn.focus(); return; }
     code = c; name = n; store("gazette-code", c); store("gazette-name", n);
     connecting = true; renderJoin(); connect();
-    setTimeout(() => { if (!joined) { connecting = false; renderJoin("La partie est introuvable. Vérifie le code auprès de l’animateur."); } }, 15000);
+    setTimeout(() => { if (!joined) { connecting = false; renderJoin("Connexion impossible pour l’instant. Passe ton téléphone sur le wifi de la maison, puis touche « Rejoindre la partie »."); } }, 15000);
   } }, connecting ? "Connexion…" : "Rejoindre la partie");
   screen(h("div", { class: "bar" }, h("b", {}, "La Gazette du Réveillon"), h("span", {}, "Édition spéciale")),
+    err ? h("p", { class: "banner" }, err) : null,
+    connecting ? h("p", { class: "banner pulse", style: "background:var(--green)" }, "Recherche de la partie… (si rien ne se passe, passe sur le wifi de la maison)") : null,
     h("div", { class: "center" },
       h("div", { class: "illu", html: ILLU }),
       h("p", { class: "eyebrow" }, "Le jeu de la famille Paillat"),
       h("h1", {}, "Le grand quiz ", h("i", {}, "de la Gazette")),
       h("div", { class: "field" }, h("label", { class: "lbl", for: "code" }, "Code de la partie"), codeIn),
       h("div", { class: "field" }, h("label", { class: "lbl", for: "name" }, "Ton prénom"), nameIn),
-      btn,
-      err ? h("p", { class: "banner" }, err) : null));
+      btn));
   if (!code) codeIn.focus(); else if (!name) nameIn.focus();
 }
 let qKey = "", animQi = -1;
@@ -770,7 +778,7 @@ document.addEventListener("click", keepAwake, { once: true });
 setInterval(() => { if (S && S.phase === "calendar") render(); }, 30000); // compte à rebours
 if (code && name && params.get("code") && load("gazette-code") === code) {
   connecting = true; renderJoin(); connect();
-  setTimeout(() => { if (!joined) { connecting = false; renderJoin("La partie est introuvable pour l’instant. Vérifie le code, puis touche Rejoindre."); } }, 15000);
+  setTimeout(() => { if (!joined) { connecting = false; renderJoin("Connexion impossible pour l’instant. Passe ton téléphone sur le wifi de la maison, puis touche « Rejoindre la partie »."); } }, 15000);
 } else renderJoin();
 </script>
 </body>

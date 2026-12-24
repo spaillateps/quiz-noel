@@ -313,6 +313,13 @@ const HORAIRE = { debut: "14:00", intervalle: 45 };
 // Page d'essai : la première case s'ouvre tout de suite, puis une nouvelle toutes les 2 minutes
 if (new URLSearchParams(location.search).has("essai")) { const d = new Date(); HORAIRE.debut = d.getHours() + ":" + d.getMinutes(); HORAIRE.intervalle = 2; }
 // ---------------------------------------------------------------------------
+// Serveurs qui aident les téléphones à se trouver, y compris en 4G (relais si la connexion directe est impossible)
+const ICE = { iceServers: [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
+] };
 const PREFIX = "gazette-paillat-2026-";
 const TEST = new URLSearchParams(location.search).has("test");
 const SAVE_KEY = "gazette-quiz-host";
@@ -682,7 +689,7 @@ function startNetwork(onReady, onFail) {
   let tries = 0, ready = false;
   setTimeout(() => { if (!ready && !(peer && peer.open)) window.quizProblem && window.quizProblem(tries ? "Reprise de la partie en cours : le service libère l’ancienne connexion, cela peut prendre jusqu’à une minute…" : "La connexion au service de jeu ne répond pas. Vérifie Internet (le wifi de certains établissements bloque ce service), puis recharge la page."); }, 15000);
   const attempt = () => {
-    peer = new Peer(PREFIX + G.code, { debug: 1 });
+    peer = new Peer(PREFIX + G.code, { debug: 1, config: ICE });
     peer.on("open", () => { ready = true; const d = document.getElementById("diag"); if (d) d.remove(); onReady(); });
     peer.on("connection", c => c.on("open", () => onConnection(c)));
     peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
