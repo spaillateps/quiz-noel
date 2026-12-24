@@ -28,6 +28,8 @@
 function loadFallback(test, url) { if (!test()) document.write('<script src="' + url + '"><\/script>'); }
 loadFallback(function () { return typeof Peer !== "undefined"; }, "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js");
 </script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>loadFallback(function () { return typeof mqtt !== "undefined"; }, "https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js");</script>
 <style>
   :root { --paper: #F6EEDC; --paper2: #FFFBF2; --ink: #1B2E24; --ink2: #4A5A50; --green: #1F4A37; --red: #A8322D; --gold: #C9962E; --mint: #DCE8DF; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -245,6 +247,10 @@ const ICE = { iceServers: [
   { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
   { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
 ] };
+// Second chemin de connexion : un serveur relais public (MQTT), utilisé quand la connexion directe échoue (4G…)
+const RELAY_PARAM = new URLSearchParams(location.search).get("relay");
+const RELAYS = RELAY_PARAM ? [RELAY_PARAM] : ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+const RELAY_TOPIC = "gazette-paillat-2026/";
 const PREFIX = "gazette-paillat-2026-";
 const params = new URLSearchParams(location.search);
 const TEST = params.has("test");
@@ -287,6 +293,30 @@ function testChannel(name) {
   }
   return new BroadcastChannel(name);
 }
+// Second chemin : le relais public, si la connexion directe ne marche pas après quelques secondes
+let usingRelay = false, relayClient = null, relayIdx = 0, relayTimer = null, offlineSince = 0;
+const FORCE_RELAY = params.has("forcerelay");
+function startRelay() {
+  if (usingRelay || TEST || typeof mqtt === "undefined") return;
+  usingRelay = true; clearTimeout(retry);
+  const url = RELAYS[relayIdx % RELAYS.length];
+  let client;
+  try { client = mqtt.connect(url, { clientId: "gzp-" + pid.slice(-8) + "-" + Math.random().toString(36).slice(2, 6), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 }); } catch (e) { usingRelay = false; return; }
+  relayClient = client;
+  const up = RELAY_TOPIC + code + "/up", down = RELAY_TOPIC + code + "/down/" + pid;
+  // si personne ne répond sur ce relais, on essaie l'autre
+  setTimeout(() => { if (!joined && relayClient === client) { try { client.end(true); } catch (e) {} usingRelay = false; relayIdx++; startRelay(); } }, 12000);
+  client.on("connect", () => client.subscribe(down, err => {
+    if (err) return;
+    try { if (conn && !conn.relay && conn.close) conn.close(); } catch (e) {}
+    conn = { relay: true, open: true, send: d => client.publish(up, JSON.stringify({ from: pid, name, data: d })) };
+    online = true; hello(); render();
+  }));
+  client.on("message", (t, buf) => { let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; } onData(m); });
+  client.on("offline", () => { if (relayClient === client) { online = false; render(); } });
+  client.on("error", () => {});
+}
+setInterval(() => { if (usingRelay && online && conn && conn.relay) { try { conn.send({ t: "ping" }); } catch (e) {} } }, 8000);
 function connect() {
   clearTimeout(retry);
   if (TEST) {
@@ -297,12 +327,16 @@ function connect() {
     conn = { send: d => bc.postMessage({ to: "host", from: pid, data: d }) };
     online = true; hello(); return;
   }
-  if (typeof Peer === "undefined") { window.quizProblem && window.quizProblem("Le jeu n’a pas pu se charger : vérifie la connexion Internet puis recharge la page."); return; }
+  if (usingRelay) { if (relayClient && relayClient.connected && online) hello(); return; }
+  if (FORCE_RELAY || typeof Peer === "undefined") { startRelay(); if (!usingRelay) window.quizProblem && window.quizProblem("Le jeu n’a pas pu se charger : vérifie la connexion Internet puis recharge la page."); return; }
+  clearTimeout(relayTimer);
+  relayTimer = setTimeout(() => { if (!joined) startRelay(); }, 7000); // connexion directe trop lente : on passe par le relais
   if (!peer || peer.destroyed) {
     peer = new Peer({ debug: 1, config: ICE });
     peer.on("open", () => openConn());
     peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
     peer.on("error", err => {
+      if (usingRelay) return;
       if (err.type === "peer-unavailable") { online = false; render(); retry = setTimeout(openConn, 3000); return; }
       if (err.type === "network" || err.type === "server-error" || err.type === "socket-error") { online = false; render(); retry = setTimeout(() => { try { peer.destroy(); } catch (e) {} peer = null; connect(); }, 3000); }
     });
@@ -310,6 +344,7 @@ function connect() {
 }
 function openConn() {
   clearTimeout(retry);
+  if (usingRelay) return;
   if (!peer || !peer.open) return;
   try { conn && conn.close(); } catch (e) {}
   lastAttempt = performance.now();
@@ -763,6 +798,9 @@ let wake = null;
 async function keepAwake() { try { if ("wakeLock" in navigator && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) {} }
 function checkLink() {
   if (TEST || !joined) return;
+  if (online) offlineSince = 0; else if (!offlineSince) offlineSince = performance.now();
+  if (usingRelay) return; // le relais se reconnecte tout seul
+  if (!online && offlineSince && performance.now() - offlineSince > 10000) { startRelay(); return; } // coupure qui dure : on passe par le relais
   if (!peer || peer.destroyed) { online = false; connect(); return; }
   if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} return; }
   if (online && conn && conn.open === false) { online = false; render(); }
