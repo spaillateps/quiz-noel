@@ -294,6 +294,17 @@ const Q = [
   { r: 5, q: "Quelle danse Émile et ses copains ont-ils présentée à la fête de Noël de l’école ?", o: ["La bourrée", "Le madison", "La Gigouillette", "La polka"], a: 2, d: "Avec les Joyeux Vendéens, puis un chant de Noël" },
   { r: 5, q: "Qu’a installé Papi lui-même dans son appartement début décembre ?", o: ["Le sapin", "La crèche", "Une guirlande", "Un calendrier de l’Avent"], a: 1, d: "Avec ses décorations rapportées de la Coussotte" },
 ];
+// Case rattrapage : 7 nouvelles questions « Où ça ? » pour ceux qui ont manqué la case 3.
+// Elle se joue seul, à son rythme ; pour la case 3, c'est le meilleur des deux scores qui compte.
+const CATCHUP = { round: 2, minMissed: 3, qs: [
+  { q: "Dans quelle station des Pyrénées Anne-Marie et Jean-Paul ont-ils fait des raquettes en mars ?", o: ["Font-Romeu", "Cauterets", "Luchon", "Gavarnie"], a: 1, d: "Avec des bouquetins croisés au Pont d’Espagne" },
+  { q: "Par où Christian est-il passé lors de son séjour en Bretagne en décembre ?", o: ["Quimper, Brest et Morlaix", "Vannes, Auray et Carnac", "Dinan, Dinard et Saint-Malo", "Rennes, Fougères et Vitré"], a: 2, d: "Malgré une météo plus que moyenne" },
+  { q: "Où les Blanchard sont-ils montés en haut du phare de la Coubre en avril ?", o: ["Aux Sables-d’Olonne", "À Royan", "À Noirmoutier", "À La Palmyre"], a: 3, d: "Avec vélo, zoo et circuits de billes dans le sable" },
+  { q: "Dans quelle ville Laura est-elle partie en voyage scolaire en avril ?", o: ["Lyon", "Bordeaux", "Strasbourg", "Marseille"], a: 0, d: "Fourvière, le musée des Beaux-Arts, la Saône et le Rhône" },
+  { q: "Où Faustine est-elle allée voir le concert de Kendji ?", o: ["Montpellier", "Nîmes", "Marseille", "Avignon"], a: 2, d: "Un week-end chez Sophie, avec le château d’If" },
+  { q: "Où Christian et Élodie ont-ils visité l’aquarium de Vendée ?", o: ["À Bourgenay", "À Saint-Jean-de-Monts", "Aux Sables-d’Olonne", "À Saint-Gilles"], a: 0, d: "Un week-end en mai" },
+  { q: "Où Jean-Paul et Anne-Marie ont-ils rencontré des phoques ?", o: ["Dans le Finistère", "En baie de Somme", "Au bassin d’Arcachon", "Au Mont-Saint-Michel"], a: 1, d: "Pendant leur séjour en Normandie, en juin" },
+] };
 // ---------------------------------------------------------------------------
 // Horaires du calendrier : la case 1 scintille à DEBUT, puis une case de plus toutes les INTERVALLE minutes
 // (case 1 à 14 h 00, case 2 à 14 h 45 … case 6 à 17 h 45).
@@ -624,9 +635,10 @@ function bulletinFor(id) {
   const pts = (pl, i) => (pl.answers[i] && pl.answers[i].pts) || 0;
   const subjects = DOORS.map(r => {
     const qs = qsOf(r);
-    const sum = pl => qs.reduce((x, i) => x + pts(pl, i), 0);
+    const sum = pl => { const reg = qs.reduce((x, i) => x + pts(pl, i), 0); return r === CATCHUP.round ? Math.max(reg, cuSum(pl)) : reg; };
     const avg = all.length ? all.reduce((x, pl) => x + sum(pl), 0) / all.length : 0;
-    const ok = qs.length ? qs.filter(i => pts(p, i) > 0).length / qs.length * 20 : 0; // sert seulement à choisir l'appréciation
+    let ok = qs.length ? qs.filter(i => pts(p, i) > 0).length / qs.length * 20 : 0; // sert seulement à choisir l'appréciation
+    if (r === CATCHUP.round && cuSum(p) > qs.reduce((x, i) => x + pts(p, i), 0)) ok = Object.values(p.cu).filter(a => a.pts > 0).length / CATCHUP.qs.length * 20;
     return { t: ROUNDS[r].title, pts: sum(p), avg: Math.round(avg), app: subjectApp(ok, hashOf(p.name + r)) };
   });
   const classAvg = all.length ? Math.round(all.reduce((x, pl) => x + pl.score, 0) / all.length) : 0;
@@ -682,6 +694,81 @@ function startNetwork(onReady, onFail) {
   };
   attempt();
 }
+// Un même joueur revenu avec un autre identifiant (lien rouvert depuis WhatsApp, navigation privée, autre navigateur…)
+// est reconnu à son prénom : ses points sont regroupés au lieu de créer un doublon dans le classement.
+const normName = t => String(t || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+function cuSum(p) { return Object.values(p.cu || {}).reduce((x, a) => x + ((a && a.pts) || 0), 0); }
+function regSum(p, r) { return Object.entries(p.answers || {}).filter(([i]) => Q[i] && Q[i].r === r).reduce((x, [, a]) => x + ((a && a.pts) || 0), 0); }
+function recomputeScores() {
+  for (const p of Object.values(G.players)) {
+    const all = Object.values(p.answers || {}).reduce((x, a) => x + ((a && a.pts) || 0), 0);
+    const reg = regSum(p, CATCHUP.round);
+    p.score = all - reg + Math.max(reg, cuSum(p));
+  }
+}
+function mergeInto(targetId, otherId) {
+  const t = G.players[targetId], o = G.players[otherId]; if (!t || !o || targetId === otherId) return;
+  for (const [qi, a] of Object.entries(o.answers || {})) {
+    const cur = t.answers[qi];
+    if (!cur || ((a.pts || 0) > (cur.pts || 0))) t.answers[qi] = a;
+  }
+  t.cu = Object.assign({}, o.cu || {}, t.cu || {});
+  delete G.players[otherId];
+  const c = conns.get(otherId); if (c) { try { c.close && c.close(); } catch (e) {} conns.delete(otherId); }
+}
+function mergeDuplicates() {
+  const groups = {};
+  for (const id of Object.keys(G.players)) { if (id === HOST) continue; (groups[normName(G.players[id].name)] ||= []).push(id); }
+  for (const ids of Object.values(groups)) {
+    if (ids.length < 2) continue;
+    const online = ids.filter(id => conns.has(id));
+    if (online.length > 1) continue; // deux téléphones connectés avec le même prénom : ce sont peut-être deux personnes
+    const keep = online[0] || ids[ids.length - 1];
+    for (const id of ids) if (id !== keep) mergeInto(keep, id);
+  }
+  recomputeScores();
+}
+function cuEligible(p) {
+  if (!p || !(G.done || []).includes(CATCHUP.round)) return false;
+  if (p.cu && Object.keys(p.cu).length) return true; // déjà commencé : on peut finir
+  return qsOf(CATCHUP.round).filter(i => !p.answers[i]).length >= CATCHUP.minMissed;
+}
+function cuInfo(p) {
+  if (!cuEligible(p)) return null;
+  const done = Object.keys(p.cu || {}).length;
+  return { n: CATCHUP.qs.length, done, title: ROUNDS[CATCHUP.round].title, reg: regSum(p, CATCHUP.round), cu: cuSum(p) };
+}
+const cuStarts = {}; // heure d'envoi de chaque question de rattrapage, par joueur
+function sendCuQuestion(id, k) {
+  const p = G.players[id];
+  if (!cuEligible(p) || !Number.isInteger(k) || k < 0 || k >= CATCHUP.qs.length) return send(id, { t: "cuno" });
+  if (p.cu && p.cu[k]) return sendCuResult(id, k);
+  const q = CATCHUP.qs[k];
+  (cuStarts[id] ||= {})[k] = performance.now();
+  send(id, { t: "cuq", k, n: CATCHUP.qs.length, q: q.q, o: q.o, limit: timeFor(q) });
+}
+function sendCuResult(id, k) {
+  const p = G.players[id], q = CATCHUP.qs[k], a = p.cu[k];
+  send(id, { t: "cur", k, n: CATCHUP.qs.length, q: q.q, o: q.o, a: q.a, c: a.c, d: q.d, correct: a.c === q.a, pts: a.pts, bonus: a.bonus,
+             cu: cuSum(p), reg: regSum(p, CATCHUP.round), score: p.score, rank: rankOf(id), nPl: Object.keys(G.players).length });
+}
+function onCuAnswer(id, msg) {
+  const p = G.players[id]; const k = msg.k;
+  if (!cuEligible(p) || !Number.isInteger(k) || k < 0 || k >= CATCHUP.qs.length) return;
+  p.cu = p.cu || {};
+  if (p.cu[k]) return sendCuResult(id, k);
+  const q = CATCHUP.qs[k], T = timeFor(q) * 1000;
+  const c = Number.isInteger(msg.c) && msg.c >= 0 && msg.c < q.o.length ? msg.c : -1;
+  const started = cuStarts[id] && cuStarts[id][k];
+  let ms = Number(msg.ms); if (!isFinite(ms) || ms < 0) ms = T;
+  if (started) ms = Math.min(ms, performance.now() - started);
+  ms = Math.min(ms, T);
+  const bonus = c === q.a ? Math.round(500 * Math.max(0, 1 - ms / T)) : 0;
+  p.cu[k] = { c, ms, bonus, pts: c === q.a ? 500 + bonus : 0 };
+  recomputeScores(); save();
+  sendCuResult(id, k);
+  if (G.phase === "calendar") render();
+}
 function onConnection(c) {
   let pid = null;
   c.on("data", msg => {
@@ -693,9 +780,14 @@ function onConnection(c) {
       conns.set(pid, c);
       if (!G.players[pid]) G.players[pid] = { name, score: 0, answers: {} };
       else G.players[pid].name = name;
+      mergeDuplicates();
       save(); sendState(pid); render();
     } else if (msg.t === "answer" && pid) {
       onAnswer(pid, msg);
+    } else if (msg.t === "cu" && pid) {
+      sendCuQuestion(pid, msg.k);
+    } else if (msg.t === "cua" && pid) {
+      onCuAnswer(pid, msg);
     }
   });
   c.on("close", () => { if (pid && conns.get(pid) === c) { conns.delete(pid); render(); } });
@@ -709,7 +801,8 @@ function stateFor(id) {
   const ph = G.phase;
   const st = { t: "state", phase: ph, qi: G.qi, total: Q.length, score: p.score, rank: rankOf(id), n: Object.keys(G.players).length, name: p.name };
   if (q && ph !== "lobby" && ph !== "calendar") { const R = ROUNDS[q.r]; st.round = R.title; st.roundN = R.n; st.rule = R.rule; st.mult = R.mult || 1; const ps = posInRound(G.qi); st.pos = ps.k; st.cnt = ps.n; }
-  if (ph === "calendar") st.cal = calState();
+  st.cuInfo = cuInfo(p);
+  if (ph === "calendar") { st.cal = calState(); st.top = topList(40).map(x => ({ ...x, gain: 0 })); st.me = id; }
   if (ph === "question" || ph === "reveal") {
     st.q = q.q; st.o = q.o;
     const mine = p.answers[G.qi];
@@ -853,6 +946,7 @@ function resumeGame(saved) {
     else { G.done = [...new Set([...G.done, Q[G.qi].r])]; G.phase = "paused"; }
   } else if (ph === "question" || ph === "round") { G.pauseQ = G.qi; G.phase = "paused"; }
   else if (ph === "calendar") G.phase = "paused";
+  mergeDuplicates();
   save(); connecting(); keepAwake();
   startNetwork(() => render(), err => { renderHome("Connexion impossible (" + (err && err.type || "réseau") + ")."); });
 }
@@ -909,7 +1003,27 @@ function renderCalendar() {
       h("h1", { style: "font-size:28px" }, title),
       sub ? h("p", { class: "small" }, sub) : null,
       calendarNode(cal, openDoor),
+      standings(),
       !avail.length && cal.next && cal.opening == null ? h("button", { class: "btn ghost", style: "margin-top:6px", onclick: forceNext }, `Débloquer la case ${ROUNDS[cal.next.r].n} maintenant`) : null));
+}
+// Classement général affiché sous le calendrier, entre deux manches
+function standings() {
+  const list = topList(40).map(x => ({ ...x, gain: 0 }));
+  if (!list.some(x => x.score > 0)) return null;
+  return h("div", { style: "width:100%;margin-top:14px" },
+    h("h2", {}, "Le classement"),
+    h("p", { class: "small", style: "margin:2px 0 4px" }, "Après " + (G.done || []).filter(r => r !== FINALE).length + " case(s) jouée(s)"),
+    boardRows(list, HOST),
+    catchupNote());
+}
+function catchupNote() {
+  const rows = playerList().filter(p => p.id !== HOST && cuEligible(G.players[p.id]));
+  if (!rows.length) return null;
+  return h("div", { class: "note", style: "margin-top:12px" },
+    h("b", {}, "Case rattrapage (" + ROUNDS[CATCHUP.round].title + ")"), h("br"),
+    "Proposée sur leur téléphone à ceux qui ont manqué la case " + ROUNDS[CATCHUP.round].n + " : ",
+    rows.map(p => p.name + " " + Object.keys(p.cu || {}).length + "/" + CATCHUP.qs.length).join(" · "),
+    h("br"), "Garde cette page ouverte : c’est elle qui corrige.");
 }
 function renderRound() {
   const R = ROUNDS[Q[G.qi].r];

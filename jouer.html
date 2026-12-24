@@ -180,6 +180,7 @@ loadFallback(function () { return typeof Peer !== "undefined"; }, "https://unpkg
   .council .mv { font-weight: 700; white-space: nowrap; }
   .council .mt { font-size: 12px; color: var(--ink2); white-space: nowrap; }
   /* ——— Finitions visuelles ——— */
+  .cucard { width: 100%; background: var(--paper2); border: 2px solid var(--gold); box-shadow: 5px 5px 0 var(--green); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: center; animation: pop .45s ease both; }
   .bar b { white-space: nowrap; flex: none; }
   .bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
   #app { position: relative; z-index: 1; }
@@ -320,6 +321,7 @@ function hello() {
   if (pending && S && S.phase === "question" && S.qi === pending.qi) conn.send(pending);
 }
 function onData(m) {
+  if (m && (m.t === "cuq" || m.t === "cur" || m.t === "cuno")) return onCatchup(m);
   if (!m || m.t !== "state") return;
   const before = S && S.cal ? (S.cal.unlocked || []).length : null;
   S = m; joined = true;
@@ -407,6 +409,115 @@ function burst(target) {
     b.append(s);
   }
   target.append(b); setTimeout(() => b.remove(), 1400);
+}
+
+
+// ---------------------------------------------------------------------------
+// Case rattrapage : se joue seul, à son rythme, quand on a manqué la case 3
+// ---------------------------------------------------------------------------
+const cu = { mode: false, k: 0, q: null, res: null, picked: null, startAt: 0, timer: null, wait: null, summary: false };
+function catchupCard() {
+  const ci = S && S.cuInfo;
+  if (!ci || ci.done >= ci.n) return null;
+  return h("div", { class: "cucard" },
+    h("p", { class: "eyebrow" }, "Case rattrapage"),
+    h("h2", {}, ci.done ? "Ton rattrapage t’attend" : "Tu as manqué la case 3 ?"),
+    h("p", { class: "small" }, `${ci.n} nouvelles questions « ${ci.title} », à faire seul, quand tu veux. Pour la case 3, c’est ton meilleur score qui compte.`),
+    h("button", { class: "btn", onclick: () => cuStart() }, ci.done ? `Continuer le rattrapage (${ci.done}/${ci.n})` : "Commencer le rattrapage"));
+}
+function cuStart() { cu.mode = true; cu.summary = false; cuAsk((S.cuInfo && S.cuInfo.done) || 0); }
+function cuAsk(k) {
+  clearInterval(cu.timer); clearTimeout(cu.wait);
+  cu.k = k; cu.q = null; cu.res = null; cu.picked = null;
+  try { conn && conn.send({ t: "cu", k }); } catch (e) {}
+  cu.wait = setTimeout(() => { if (!cu.q && !cu.res) { cu.slow = true; render(); } }, 6000);
+  cu.slow = false; render();
+}
+function onCatchup(m) {
+  if (m.t === "cuno") { cu.mode = false; render(); return; }
+  if (m.t === "cuq" && m.k === cu.k) {
+    clearTimeout(cu.wait); cu.q = m; cu.res = null; cu.picked = null; cu.startAt = performance.now();
+    clearInterval(cu.timer);
+    cu.timer = setInterval(cuTick, 250);
+    render(); return;
+  }
+  if (m.t === "cur" && m.k === cu.k) {
+    clearTimeout(cu.wait); clearInterval(cu.timer);
+    cu.res = m; cu.q = cu.q || m;
+    if (S && S.cuInfo) { S.cuInfo.done = Math.max(S.cuInfo.done, m.k + 1); S.cuInfo.cu = m.cu; }
+    if (S) { S.score = m.score; S.rank = m.rank; }
+    render();
+  }
+}
+function cuLeft() { return cu.q ? Math.max(0, cu.q.limit - (performance.now() - cu.startAt) / 1000) : 0; }
+function cuTick() {
+  const left = cuLeft();
+  const s = document.getElementById("cusecs"); if (s) { s.textContent = String(Math.ceil(left)); s.classList.toggle("hurry", left <= 5.5 && cu.picked == null); }
+  const f = document.getElementById("cufuse"); if (f && cu.q) f.style.width = Math.max(0, left / cu.q.limit * 100) + "%";
+  if (left <= 0 && cu.picked == null) cuAnswer(-1);
+}
+function cuAnswer(c) {
+  if (!cu.q || cu.picked != null || cu.res) return;
+  cu.picked = c; clearInterval(cu.timer);
+  if (navigator.vibrate && c >= 0) { try { navigator.vibrate(40); } catch (e) {} }
+  try { conn && conn.send({ t: "cua", k: cu.k, c, ms: Math.round(performance.now() - cu.startAt) }); } catch (e) {}
+  cu.wait = setTimeout(() => { if (!cu.res) { cu.slow = true; render(); } }, 6000);
+  render();
+}
+let cuKey = "";
+function renderCatchup() {
+  const key = [cu.k, !!cu.q, cu.picked, !!cu.res, cu.summary, cu.slow, online].join("|");
+  if (key === cuKey && app.querySelector(".qhead")) return; // rien n'a changé : on ne redessine pas (un appui n'est jamais perdu)
+  cuKey = key;
+  const n = (cu.q && cu.q.n) || (S.cuInfo && S.cuInfo.n) || 7;
+  const head = h("div", { class: "qhead" }, h("span", {}, `Rattrapage · question ${cu.k + 1} sur ${n}`),
+    cu.q && !cu.res ? h("span", { class: "secs", id: "cusecs" }, String(Math.ceil(cuLeft()))) : h("span", {}, ""));
+  const quit = h("button", { class: "btn ghost", style: "margin-top:4px", onclick: () => { clearInterval(cu.timer); cu.mode = false; render(); } }, "Revenir au calendrier");
+  if (cu.summary) {
+    const ci = S.cuInfo || {};
+    const kept = Math.max(ci.reg || 0, ci.cu || 0);
+    return screen(bar(), offline(), h("div", { class: "center" },
+      h("p", { class: "eyebrow" }, "Rattrapage terminé"),
+      h("h1", {}, "Bien joué !"),
+      h("div", { class: "card" },
+        h("p", { class: "muted" }, "Points au rattrapage : ", h("b", {}, fmt(ci.cu || 0))),
+        h("p", { class: "muted" }, "Points à la case 3 : ", h("b", {}, fmt(ci.reg || 0))),
+        h("p", { class: "muted" }, "Gardés pour la case 3 : ", h("b", {}, fmt(kept)))),
+      h("p", { class: "small" }, `Tu es ${ord(S.rank)} sur ${S.n} avec ${fmt(S.score)} points.`),
+      h("button", { class: "btn", onclick: () => { cu.mode = false; render(); } }, "Retour au calendrier")));
+  }
+  if (!cu.q) {
+    return screen(bar(), offline(), head, h("div", { class: "center" },
+      h("p", { class: "muted pulse" }, "Préparation de la question…"),
+      cu.slow ? h("button", { class: "btn", onclick: () => cuAsk(cu.k) }, "Réessayer") : null, quit));
+  }
+  if (cu.res) {
+    const r = cu.res;
+    const last = r.k >= r.n - 1;
+    screen(bar(), offline(), head,
+      h("div", { class: "verdict" + (r.correct ? "" : " miss") },
+        h("span", { class: "badge " + (r.correct ? "good-bg" : "bad-bg") }, r.correct ? "✓" : "✗"),
+        h("span", {}, h("b", {}, r.correct ? "Exact !" : r.c < 0 ? "Temps écoulé" : "Eh non…"), r.correct && r.bonus ? h("span", { class: "small" }, ` dont ${fmt(r.bonus)} de bonus rapidité`) : null),
+        h("span", { class: "pts" }, r.correct ? "+" + fmt(r.pts) : "0")),
+      h("p", { class: "qtext", style: "font-size:19px" }, nb(r.q)),
+      h("p", { class: "detail" }, nb(r.d || "")),
+      h("div", { class: "list", style: "justify-content:flex-start" }, r.o.map((t, i) =>
+        h("div", { class: "ans " + (i === r.a ? "good" : i === r.c ? "dim chosen" : "dim") }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t)))),
+      h("div", { class: "ctrl" }, h("button", { class: "btn", onclick: () => { if (last) { cu.summary = true; render(); } else cuAsk(r.k + 1); } }, last ? "Voir mon bilan" : "Question suivante")));
+    if (r.correct) { const v = app.querySelector(".verdict"); if (v) { burst(v.querySelector(".badge")); countUp(v.querySelector(".pts"), r.pts); } }
+    return;
+  }
+  const q = cu.q;
+  const fresh = cu.picked == null;
+  screen(bar(), offline(), head,
+    h("div", { class: "fuse" }, h("i", { id: "cufuse", style: "width:" + (cuLeft() / q.limit * 100) + "%;transition:width .25s linear" })),
+    h("p", { class: "qtext" }, nb(q.q)),
+    h("div", { class: "list" },
+      !fresh ? h("p", { class: "eyebrow", style: "text-align:center" }, cu.slow ? "Correction en attente…" : "Réponse envoyée") : null,
+      !fresh && cu.slow ? h("button", { class: "btn ghost", onclick: () => { cu.picked = null; cuAsk(cu.k); } }, "Réessayer") : null,
+      q.o.map((t, i) => fresh
+        ? h("button", { class: "ans enter", style: "animation-delay:" + (i * 0.07) + "s", onclick: () => cuAnswer(i) }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t))
+        : h("div", { class: "ans" + (cu.picked === i ? " chosen" : " dim") }, h("span", { class: "letter" }, LETTERS[i]), h("span", { class: "t" }, t)))));
 }
 
 // ---------------------------------------------------------------------------
@@ -507,6 +618,8 @@ function render() {
   if (!joined) return renderJoin();
   const ph = S.phase;
   if (ph !== "question") qKey = "";
+  if (cu.mode && !["question", "reveal", "round"].includes(ph)) return renderCatchup();
+  cuKey = "";
   if (ph === "question") return renderQuestion();
   if (ph === "reveal") return renderReveal();
   if (ph === "board") return renderBoard();
@@ -524,7 +637,12 @@ function render() {
       h("p", { class: "eyebrow" }, "Le calendrier de la Gazette"),
       h("h1", { style: "font-size:28px" }, title),
       sub ? h("p", { class: "small" }, sub) : null,
-      calendarNode(c, null)));
+      catchupCard(),
+      calendarNode(c, null),
+      (S.top || []).some(x => x.score > 0) ? h("div", { style: "width:100%;margin-top:14px" },
+        h("h2", {}, "Le classement"),
+        h("p", { class: "small", style: "margin:2px 0 4px" }, "Après " + nDone + " case" + (nDone > 1 ? "s" : "") + " jouée" + (nDone > 1 ? "s" : "") + " · tu es " + ord(S.rank) + " sur " + S.n),
+        boardRows(S.top)) : null));
   }
   if (ph === "round") {
     return screen(bar(), offline(), h("div", { class: "center" },
